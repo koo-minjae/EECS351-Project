@@ -1,0 +1,13 @@
+case_id,noise_reduction,speech_clarity,muffling_or_artifacts,listener,notes
+5703-47212-0000_rumble_hum_0dB,,,,,
+5703-47212-0000_rumble_hum_5dB,,,,,
+5703-47212-0000_rumble_hum_10dB,,,,,
+5703-47212-0000_white_noise_0dB,,,,,
+5703-47212-0000_white_noise_5dB,,,,,
+5703-47212-0000_white_noise_10dB,,,,,
+198-209-0000_rumble_hum_0dB,,,,,
+198-209-0000_rumble_hum_5dB,,,,,
+198-209-0000_rumble_hum_10dB,,,,,
+198-209-0000_white_noise_0dB,,,,,
+198-209-0000_white_noise_5dB,,,,,
+198-209-0000_white_noise_10dB,,,,,

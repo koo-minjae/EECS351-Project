@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-19",
+  "python": "3.12.14",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "matplotlib": "3.10.8",
+  "selected": {
+    "rumble_hum": "combined",
+    "white_noise": "candidate"
+  },
+  "test_summary": [
+    {
+      "condition": "rumble_hum",
+      "method": "combined",
+      "n": 6,
+      "mean_delta_db": 1.0856211062084578,
+      "min_delta_db": -0.5759626192004657,
+      "max_delta_db": 1.8449960272426829,
+      "improved": 5,
+      "mean_output_db": 6.085621106208458
+    },
+    {
+      "condition": "white_noise",
+      "method": "candidate",
+      "n": 6,
+      "mean_delta_db": 1.4216019215090763,
+      "min_delta_db": -0.4238925258191504,
+      "max_delta_db": 2.6915357195279386,
+      "improved": 5,
+      "mean_output_db": 6.421601921509076
+    }
+  ],
+  "primary_test_mixtures": 12,
+  "test_filter_outputs": 48,
+  "development_filter_outputs": 48,
+  "all_rows_per_split": 60,
+  "playback_gain": 0.943329305112332,
+  "listening_study_performed": false,
+  "test_seed_policy": "One realization per speaker and condition; scaled across SNR levels, not independent repetitions",
+  "example_cases": {
+    "largest_gain": "198-209-0000_white_noise_0dB",
+    "smallest_gain": "5703-47212-0000_rumble_hum_10dB"
+  },
+  "spectrogram": {
+    "window_samples": 512,
+    "overlap_samples": 384,
+    "nfft": 512,
+    "window_ms": 32,
+    "hop_ms": 8,
+    "bin_spacing_hz": 31.25,
+    "vmin_db": -100.22126782644423,
+    "vmax_db": -30.221267826444233
+  },
+  "frozen_selection_sha256": "4a94699c73f0c0de775acd171de7a841334b9f03e8017c1fdf7d632d94529c65",
+  "protocol_sha256": "420989ed4412d90bb1396dafbd99dcedc0a1f19d93c112f6dc53af8870f40cc7",
+  "checks": [
+    "Exact input SNR",
+    "Linearity across speech/noise components",
+    "Finite aligned outputs",
+    "Unchanged frozen protocol/code/data",
+    "12 primary test cases"
+  ],
+  "sampling_summary": {
+    "rumble_hum": {
+      "16000": {
+        "mean_common_delta_db": 0.5810232647187661,
+        "mean_input_db": 5.0
+      },
+      "8000": {
+        "mean_common_delta_db": 0.5737660682722133,
+        "mean_input_db": 4.937775187339622
+      }
+    },
+    "white_noise": {
+      "16000": {
+        "mean_common_delta_db": 1.7580142348318855,
+        "mean_input_db": 4.999999999999999
+      },
+      "8000": {
+        "mean_common_delta_db": 1.75201608505467,
+        "mean_input_db": 8.112089575052252
+      }
+    }
+  },
+  "median_filter_ms": {
+    "16000": 3.8304959999777566,
+    "8000": 1.2741354999548093
+  }
+}
