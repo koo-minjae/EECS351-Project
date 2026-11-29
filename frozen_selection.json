@@ -1,0 +1,116 @@
+{
+  "protocol_sha256": "420989ed4412d90bb1396dafbd99dcedc0a1f19d93c112f6dc53af8870f40cc7",
+  "analysis_sha256": "c415b966c26abe63e58d3d2fcbca1d6d9ca56e14f55642b81e7152b3fa4821f1",
+  "data_sha256": {
+    "5703-47212-0000": "d8f208a08b1c9c480dcafc33e837dd8a4fca59742791f0b3e650de2ef5dc99e1",
+    "198-209-0000": "6ad31b6a76a29aef82ec6874edfb80f2e5422cbb188dfb91e3e6f2798af49391"
+  },
+  "selected": {
+    "rumble_hum": "combined",
+    "white_noise": "candidate"
+  },
+  "criterion": "Highest arithmetic mean full-excerpt reconstruction SNR improvement per known noise condition on development mixtures; candidate order breaks exact ties. No human listening-based selection.",
+  "development_summary": [
+    {
+      "condition": "rumble_hum",
+      "method": "unfiltered",
+      "n": 6,
+      "mean_delta_db": 0.0,
+      "min_delta_db": 0.0,
+      "max_delta_db": 0.0,
+      "improved": 0,
+      "mean_output_db": 5.0
+    },
+    {
+      "condition": "rumble_hum",
+      "method": "baseline",
+      "n": 6,
+      "mean_delta_db": 0.09497752943199367,
+      "min_delta_db": -5.8533378633042705,
+      "max_delta_db": 3.3275758164641176,
+      "improved": 4,
+      "mean_output_db": 5.0949775294319934
+    },
+    {
+      "condition": "rumble_hum",
+      "method": "candidate",
+      "n": 6,
+      "mean_delta_db": 1.147203751088684,
+      "min_delta_db": -0.5781657116722041,
+      "max_delta_db": 1.8868230331209919,
+      "improved": 5,
+      "mean_output_db": 6.147203751088685
+    },
+    {
+      "condition": "rumble_hum",
+      "method": "notch",
+      "n": 6,
+      "mean_delta_db": 0.52221000804639,
+      "min_delta_db": 0.3940224314276648,
+      "max_delta_db": 0.5637862837489814,
+      "improved": 6,
+      "mean_output_db": 5.52221000804639
+    },
+    {
+      "condition": "rumble_hum",
+      "method": "combined",
+      "n": 6,
+      "mean_delta_db": 1.1636872346756462,
+      "min_delta_db": -0.5957555482970776,
+      "max_delta_db": 1.9315115201887463,
+      "improved": 5,
+      "mean_output_db": 6.1636872346756455
+    },
+    {
+      "condition": "white_noise",
+      "method": "unfiltered",
+      "n": 6,
+      "mean_delta_db": 0.0,
+      "min_delta_db": 0.0,
+      "max_delta_db": 0.0,
+      "improved": 0,
+      "mean_output_db": 5.000000000000001
+    },
+    {
+      "condition": "white_noise",
+      "method": "baseline",
+      "n": 6,
+      "mean_delta_db": -0.16238367644271548,
+      "min_delta_db": -5.91951065033511,
+      "max_delta_db": 2.9295392391115445,
+      "improved": 4,
+      "mean_output_db": 4.837616323557285
+    },
+    {
+      "condition": "white_noise",
+      "method": "candidate",
+      "n": 6,
+      "mean_delta_db": 1.747705386369603,
+      "min_delta_db": -0.17347791679468472,
+      "max_delta_db": 2.897917798496413,
+      "improved": 5,
+      "mean_output_db": 6.747705386369603
+    },
+    {
+      "condition": "white_noise",
+      "method": "notch",
+      "n": 6,
+      "mean_delta_db": -0.041016527320582086,
+      "min_delta_db": -0.15833554809847783,
+      "max_delta_db": 0.00029050703997071176,
+      "improved": 1,
+      "mean_output_db": 4.958983472679418
+    },
+    {
+      "condition": "white_noise",
+      "method": "combined",
+      "n": 6,
+      "mean_delta_db": 1.7217024401661722,
+      "min_delta_db": -0.19841671957774487,
+      "max_delta_db": 2.8869428940576194,
+      "improved": 5,
+      "mean_output_db": 6.7217024401661725
+    }
+  ],
+  "final_intervals_evaluated": false
+}

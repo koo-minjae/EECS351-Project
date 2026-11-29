@@ -1,0 +1,470 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Speech Noise Reduction - Final Report</title><style>/* Shared presentation styles; no changes to the DSP calculations. */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #fff; color: #222; font: 16px/1.55 Arial, Helvetica, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 24px 48px; }
+h1 { margin: 0 0 8px; font-size: 29px; line-height: 1.2; font-weight: 600; color: #222; }
+h2 { margin: 34px 0 12px; font-size: 21px; line-height: 1.3; font-weight: 600; color: #222; }
+h3 { margin: 24px 0 10px; font-size: 17px; line-height: 1.4; font-weight: 600; }
+p { margin: 10px 0 16px; }
+a { color: #265e86; text-decoration: underline; text-underline-offset: 2px; }
+a:hover { color: #111; }
+.tag { color: #666; font-size: 14px; margin-top: 0; }
+.report-nav { margin: 20px 0 24px; padding: 12px 0; border-top: 1px solid #aaa; border-bottom: 1px solid #ccc; display: flex; gap: 10px 22px; flex-wrap: wrap; font-size: 14px; }
+.report-nav a { color: #333; }
+.table-scroll { overflow-x: auto; margin: 18px 0 24px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45; border-top: 1px solid #555; border-bottom: 1px solid #888; margin: 0; }
+th, td { padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #fff; border-bottom: 1px solid #888; font-weight: 600; }
+td { border-bottom: 1px solid #ddd; }
+tbody tr:last-child td { border-bottom: none; }
+td:first-child, th:first-child { padding-left: 0; }
+td:last-child, th:last-child { padding-right: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+figure { margin: 26px 0 32px; }
+img { display: block; max-width: 100%; width: 100%; height: auto; }
+figcaption { margin-top: 12px; color: #444; font-size: 14px; line-height: 1.5; }
+.audio-case { padding: 8px 0 22px; margin: 20px 0; border: 0; border-bottom: 1px solid #ccc; border-radius: 0; }
+.audio-case h3 { margin-top: 0; }
+.triplet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,240px),1fr)); gap: 18px; }
+.triplet > div { min-width: 0; }
+audio { display: block; width: 100%; max-width: 100%; margin-top: 8px; }
+details { border-top: 1px solid #ccc; padding: 12px 0; }
+summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+pre { overflow: auto; max-height: 500px; padding: 16px; border: 1px solid #ddd; background: #fafafa !important; color: #222; font: 12px/1.5 Consolas, monospace; }
+code { font-family: Consolas, monospace; }
+li { margin: 6px 0; }
+textarea { max-width: 100%; }
+@media (max-width: 560px) {
+  main { padding: 18px 12px 32px; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 20px; }
+  table { min-width: 440px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+@media print {
+  main { max-width: none; padding: 0; }
+  .report-nav, audio, .ratings { display: none; }
+  h2, h3 { break-after: avoid; }
+  figure, table { break-inside: avoid; }
+}
+</style></head><body><main><h1>Speech Noise Reduction</h1><p class="tag">EECS 351 | Final experimental report | November 19, 2026</p><nav class="report-nav" aria-label="Report sections"><a href="#methods">Methods</a><a href="#results">Results</a><a href="#figures">Figures</a><a href="#audio">Audio</a><a href="#code">Code</a></nav><h2>Summary</h2><p>Conventional filters reduced reconstruction error in 10 of 12 held-out mixtures, with mean SNR changes of +1.09 dB for synthetic rumble/hum and +1.42 dB for white noise. Filtering was most helpful at low input SNR. Both failures occurred on Garth’s 10 dB mixtures, demonstrating that removing noise can also remove useful speech.</p><div class="table-scroll"><table><thead><tr><th>Noise</th><th>Frozen method</th><th class="num">Mean change (dB)</th><th class="num">Improved</th></tr></thead><tbody><tr><td>Rumble/hum</td><td>60 Hz notch + 80-6000 Hz FIR</td><td class="num">+1.09</td><td class="num">5 / 6</td></tr><tr><td>White noise</td><td>80-4000 Hz FIR</td><td class="num">+1.42</td><td class="num">5 / 6</td></tr></tbody></table></div><h2>Data and evaluation design</h2><p>Two real narration recordings serve as approximate clean references: Garth Comira, Ashiel Mystery chapter 2 (5703-47212-0000.wav, 14.84 s), and Heather Barnett, Sense and Sensibility chapter 18 (198-209-0000.wav, 13.91 s). Both are mono 16 kHz, 16-bit PCM WAV copies of librosa examples derived from LibriSpeech. Each excerpt is converted to floating point and mean-centered. Noise already in these recordings remains part of the reference.</p><p>We added Gaussian white noise or a rumble/hum model: Gaussian noise passed through a causal fourth-order Butterworth low-pass filter at 300 Hz, normalized to unit standard deviation, then combined with a 0.5-amplitude 60 Hz sine. These are synthetic interference conditions, not recordings of an actual air conditioner. Each mixture is scaled to 0, 5, or 10 dB whole-excerpt input SNR, including pauses.</p><p>Source seconds 0-5 were used for development; seconds 5-10 were used for demonstration and the separate sampling experiment; seconds 10-13 were reserved for the final evaluation. The same two speakers appear in all splits. For each split, one noise realization per speaker and condition is scaled to three levels: the levels are paired, not independent repetitions. There are twelve primary final mixtures but only two three-second speech excerpts.</p><h2 id="methods">Methods and measurement</h2><p>We compared the unfiltered signal, the original 150-4000 Hz FIR, a condition-specific FIR (80-6000 Hz for rumble/hum; 80-4000 Hz for white noise), a 60 Hz notch, and the notch followed by the condition-specific FIR. FIR filters use 513 Hamming-window taps. Full linear convolution is cropped by 256 samples (16 ms) to align the output with the reference; zero-extension boundary effects remain in every score.</p><p>The notch uses scipy.signal.iirnotch(60, Q=30, fs=16000). Its single-pass -3 dB bandwidth is approximately 2 Hz. We apply it forward and backward after adding two seconds of zeros at each end, then crop to the original interval. This is offline, noncausal processing with effective magnitude |H| squared, not a real-time implementation. The plotted notch response accounts for both passes; finite-record edges can differ from the steady-state response.</p><p>Reconstruction SNR = 10 log10[sum(s[n]^2) / sum((y[n]-s[n])^2)]. SNR change equals output reconstruction SNR minus input SNR. This metric includes residual interference and speech distortion; it is not the ratio of filtered speech power to filtered noise power. Scores use the full aligned excerpt without per-file normalization, gain fitting, or edge trimming. CSV diagnostics separately report clean-only reconstruction, noise attenuation, and filtered-component SNR.</p><h2>Development selection</h2><p>The rule was fixed before final testing: maximize the arithmetic mean development SNR change for each known noise condition. Selection used objective scores, not listening judgments. The frozen configuration selected notch + 80-6000 Hz FIR for rumble/hum and 80-4000 Hz FIR alone for white noise. The notch improved the rumble development mean by only 0.0165 dB over FIR alone; this tiny difference does not establish a meaningful practical advantage. The final intervals were not used to retune settings.</p><div class="table-scroll"><table><thead><tr><th>Method</th><th class="num">Rumble/hum (dB)</th><th class="num">White noise (dB)</th></tr></thead><tbody><tr><td>Unfiltered</td><td class="num">+0.00</td><td class="num">+0.00</td></tr><tr><td>150-4000 Hz FIR</td><td class="num">+0.09</td><td class="num">-0.16</td></tr><tr><td>Condition-specific FIR</td><td class="num">+1.15</td><td class="num">+1.75</td></tr><tr><td>60 Hz notch</td><td class="num">+0.52</td><td class="num">-0.04</td></tr><tr><td>Notch + condition FIR</td><td class="num">+1.16</td><td class="num">+1.72</td></tr></tbody></table></div><h2 id="results">Held-out results</h2><p>On the final data, the frozen rumble/hum method improved five of six mixtures, averaging +1.09 dB, with a range of -0.58 to +1.84 dB. The white-noise FIR improved five of six, averaging +1.42 dB, with a range of -0.42 to +2.69 dB. Across both conditions, ten of twelve mixtures improved. These averages equally weight the six dB changes within each condition; they are not pooled-power SNRs or population estimates.</p><div class="table-scroll"><table><thead><tr><th>Speaker</th><th>Noise</th><th class="num">Input (dB)</th><th class="num">Output (dB)</th><th class="num">Change (dB)</th></tr></thead><tbody><tr><td>Garth</td><td>Rumble/hum</td><td class="num">0</td><td class="num">1.79</td><td class="num">+1.79</td></tr><tr><td>Garth</td><td>Rumble/hum</td><td class="num">5</td><td class="num">6.10</td><td class="num">+1.10</td></tr><tr><td>Garth</td><td>Rumble/hum</td><td class="num">10</td><td class="num">9.42</td><td class="num">-0.58</td></tr><tr><td>Garth</td><td>White noise</td><td class="num">0</td><td class="num">2.64</td><td class="num">+2.64</td></tr><tr><td>Garth</td><td>White noise</td><td class="num">5</td><td class="num">6.69</td><td class="num">+1.69</td></tr><tr><td>Garth</td><td>White noise</td><td class="num">10</td><td class="num">9.58</td><td class="num">-0.42</td></tr><tr><td>Heather</td><td>Rumble/hum</td><td class="num">0</td><td class="num">1.84</td><td class="num">+1.84</td></tr><tr><td>Heather</td><td>Rumble/hum</td><td class="num">5</td><td class="num">6.57</td><td class="num">+1.57</td></tr><tr><td>Heather</td><td>Rumble/hum</td><td class="num">10</td><td class="num">10.79</td><td class="num">+0.79</td></tr><tr><td>Heather</td><td>White noise</td><td class="num">0</td><td class="num">2.69</td><td class="num">+2.69</td></tr><tr><td>Heather</td><td>White noise</td><td class="num">5</td><td class="num">6.89</td><td class="num">+1.89</td></tr><tr><td>Heather</td><td>White noise</td><td class="num">10</td><td class="num">10.04</td><td class="num">+0.04</td></tr></tbody></table></div><p>The two failures were Garth at 10 dB input SNR: rumble/hum output fell to 9.42 dB and white-noise output to 9.58 dB. In those cases, roughly 2.12 dB and 3.17 dB of added-noise power were suppressed, respectively, but the total reconstruction error still increased. This directly demonstrates the speech-preservation trade-off. The notch-plus-FIR test mean was 0.0115 dB below FIR alone for rumble/hum; we retained the frozen choice and did not select again on test results.</p><h2>Sampling-rate comparison</h2><p>A separate experiment used source seconds 5-10 with seeds 3351/3352 and the same twelve nominal 16 kHz mixture conditions. Each 16 kHz mixture was downsampled to 8 kHz using scipy.signal.resample_poly(x,1,2), including anti-alias filtering, with no noise rescaling afterward. Both paths use an 80-3400 Hz Hamming FIR: 513 taps at 16 kHz and 257 at 8 kHz, giving approximately matched transition widths and 16 ms delay. The 8 kHz result is upsampled to 16 kHz for comparison against the same original reference.</p><p>Mean common-reference SNR changes were +0.581 dB (16 kHz) versus +0.574 dB (8 kHz path) for rumble/hum, and +1.758 versus +1.752 dB for white noise. At this fixed bandwidth, the difference was under 0.01 dB. The rate-specific 8 kHz white-noise input SNR averaged 8.11 dB, versus 5.00 dB at 16 kHz, because anti-alias filtering already removed high-band noise. That difference must not be credited to the subsequent FIR.</p><p>Median filtering times for five-second clips were 3.83 ms at 16 kHz and 1.27 ms at 8 kHz, measured with 21 warm repetitions per case. Timing excludes resampling and filter design, depends on the execution machine, and is not an end-to-end real-time benchmark. The experiment does not imply that 8 kHz preserves speech above 4 kHz.</p><h2>Conclusions and limitations</h2><p>Fixed filters can modestly improve recordings contaminated by these controlled steady noises, especially when the added noise is strong. They cannot separate speech and noise that occupy the same frequencies. Preserving the speaker’s fundamental frequency alone is insufficient because harmonics and consonants occupy a wider band. A quieter waveform is therefore not enough evidence of better speech reconstruction or intelligibility.</p><p>This is a small controlled feasibility study with two speakers, three-second test excerpts, synthetic stationary noise, and one fresh realization per speaker/condition. It does not establish performance on real-room noise, unseen speakers, crowded-room speech, or changing noise. Noise type is supplied by the experiment, not detected automatically. No human listening study or intelligibility assessment was performed, so no perceptual-quality claim is made. Listening files are provided for direct review.</p><p>Spectral subtraction and LMS were considered but not implemented. LMS adaptive noise cancellation usually needs a reference correlated with interference and largely uncorrelated with speech; that would change this single-recording setup. A next study could add actual fan recordings, more speakers and noise realizations, and a small blinded listening evaluation. Those extensions are outside the completed experiment.</p><h2>Software and reproducibility</h2><p>Run python final_analysis.py develop, then python final_analysis.py evaluate. Development writes frozen_selection.json before test excerpts are loaded. Evaluation verifies SHA-256 hashes of the protocol, analysis code, and input WAVs. Development seeds are 1351/1352, test seeds 2351/2352, and sampling seeds 3351/3352. Python 3.12.14, NumPy 2.3.5, SciPy 1.17.0, and Matplotlib 3.10.8 were used. Results are exported as CSV, figures as PNG/SVG, and audio as PCM16 WAV.</p><h2>Audio demonstration</h2><p>All 36 final audio exports use one shared gain of 0.943329 to avoid clipping; numerical scores are computed before this gain and before PCM quantization. Compare clean, noisy, and filtered clips at an unchanged player volume. The included listening form starts empty and does not represent completed listener ratings.</p><h2 id="figures">Figures and interpretation</h2><figure><h3>Figure 1</h3><img src="outputs/figures/01_final_performance.png" alt="Development means (left) determined filter choices. Frozen-filter results (right) include every held-out mixture. Lines connect paired input SNR levels; they are not confidence intervals."><figcaption>Development means (left) determined filter choices. Frozen-filter results (right) include every held-out mixture. Lines connect paired input SNR levels; they are not confidence intervals.</figcaption></figure><figure><h3>Figure 2</h3><img src="outputs/figures/02_filter_responses.png" alt="FIR responses have transition bands, not rectangular frequency removal. The narrow notch targets the hum; the rumble extends beyond that notch."><figcaption>FIR responses have transition bands, not rectangular frequency removal. The narrow notch targets the hum; the rumble extends beyond that notch.</figcaption></figure><figure><h3>Figure 3</h3><img src="outputs/figures/03_final_spectrograms.png" alt="The spectrograms show the largest and smallest final SNR changes, chosen after scoring to illustrate both success and failure. The left column is Heather with white noise at 0 dB input SNR (+2.69 dB change); the right is Garth with rumble/hum at 10 dB (-0.58 dB change). Rows show clean, noisy, and filtered signals. All six panels use the same color scale. The FIR removes high-frequency noise and speech together, while interference inside its passband remains. Computed with a periodic 512-sample Hann window, 384-sample overlap, 512-point FFT, density scaling, and no detrending: 32 ms windows, 8 ms hop, and 31.25 Hz bin spacing. The displayed 70 dB range runs from -100.22 to -30.22 dB re 1 amplitude squared per Hz. These are normalized digital levels, not calibrated sound-pressure levels."><figcaption>The spectrograms show the largest and smallest final SNR changes, chosen after scoring to illustrate both success and failure. The left column is Heather with white noise at 0 dB input SNR (+2.69 dB change); the right is Garth with rumble/hum at 10 dB (-0.58 dB change). Rows show clean, noisy, and filtered signals. All six panels use the same color scale. The FIR removes high-frequency noise and speech together, while interference inside its passband remains. Computed with a periodic 512-sample Hann window, 384-sample overlap, 512-point FFT, density scaling, and no detrending: 32 ms windows, 8 ms hop, and 31.25 Hz bin spacing. The displayed 70 dB range runs from -100.22 to -30.22 dB re 1 amplitude squared per Hz. These are normalized digital levels, not calibrated sound-pressure levels.</figcaption></figure><figure><h3>Figure 4</h3><img src="outputs/figures/04_sampling_comparison.png" alt="Mean common-reference SNR changes were +0.581 dB (16 kHz) versus +0.574 dB (8 kHz path) for rumble/hum, and +1.758 versus +1.752 dB for white noise. At this fixed bandwidth, the difference was under 0.01 dB. The rate-specific 8 kHz white-noise input SNR averaged 8.11 dB, versus 5.00 dB at 16 kHz, because anti-alias filtering already removed high-band noise. That difference must not be credited to the subsequent FIR. Median filtering times for five-second clips were 3.83 ms at 16 kHz and 1.27 ms at 8 kHz, measured with 21 warm repetitions per case. Timing excludes resampling and filter design, depends on the execution machine, and is not an end-to-end real-time benchmark. The experiment does not imply that 8 kHz preserves speech above 4 kHz."><figcaption>Mean common-reference SNR changes were +0.581 dB (16 kHz) versus +0.574 dB (8 kHz path) for rumble/hum, and +1.758 versus +1.752 dB for white noise. At this fixed bandwidth, the difference was under 0.01 dB. The rate-specific 8 kHz white-noise input SNR averaged 8.11 dB, versus 5.00 dB at 16 kHz, because anti-alias filtering already removed high-band noise. That difference must not be credited to the subsequent FIR. Median filtering times for five-second clips were 3.83 ms at 16 kHz and 1.27 ms at 8 kHz, measured with 21 warm repetitions per case. Timing excludes resampling and filter design, depends on the execution machine, and is not an end-to-end real-time benchmark. The experiment does not imply that 8 kHz preserves speech above 4 kHz.</figcaption></figure><h2 id="audio">Compare the audio: largest gain and largest loss</h2><section class="audio-case"><h3>Garth Comira | Rumble/hum | 10 dB input</h3><p>Reconstruction SNR change: -0.58 dB. Three-second held-out excerpt.</p><div class="triplet"><div><b>Clean</b><br><audio controls preload="none" src="outputs/audio/5703-47212-0000_rumble_hum_0dB_clean.wav"></audio></div><div><b>Noisy</b><br><audio controls preload="none" src="outputs/audio/5703-47212-0000_rumble_hum_10dB_noisy.wav"></audio></div><div><b>Filtered</b><br><audio controls preload="none" src="outputs/audio/5703-47212-0000_rumble_hum_10dB_filtered.wav"></audio></div></div></section><section class="audio-case"><h3>Heather Barnett | White noise | 0 dB input</h3><p>Reconstruction SNR change: +2.69 dB. Three-second held-out excerpt.</p><div class="triplet"><div><b>Clean</b><br><audio controls preload="none" src="outputs/audio/198-209-0000_rumble_hum_5dB_clean.wav"></audio></div><div><b>Noisy</b><br><audio controls preload="none" src="outputs/audio/198-209-0000_white_noise_0dB_noisy.wav"></audio></div><div><b>Filtered</b><br><audio controls preload="none" src="outputs/audio/198-209-0000_white_noise_0dB_filtered.wav"></audio></div></div></section><h2>Sources and attribution</h2><p>Narration: Garth Comira and Heather Barnett, via LibriSpeech/librosa, CC BY 4.0. Modifications: WAV conversion, excerpting, mean removal, synthetic noise addition, filtering and a shared playback gain. Original attribution notices are bundled.</p><ul><li><a href="https://www.openslr.org/12/">LibriSpeech / OpenSLR 12</a></li><li><a href="https://github.com/librosa/data/tree/main/audio">librosa source audio and attribution notices</a></li><li><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 license</a></li><li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.firwin.html">SciPy FIR design</a></li><li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.iirnotch.html">SciPy notch design</a></li><li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.filtfilt.html">SciPy forward-backward filtering</a></li><li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html">SciPy polyphase resampling</a></li><li><a href="https://www.mathworks.com/help/dsp/ug/enhance-a-signal-using-lms-and-normalized-lms-algorithms.html">MathWorks LMS/NLMS background</a></li></ul><h2 id="code">Python code and configuration</h2><p>The complete downloadable project package is supplied with the final submission. The core code is also shown below. Use the original audio sources listed above and retain their license notices.</p><details><summary>final_analysis.py</summary><pre style="overflow:auto;white-space:pre;font-size:12px">&quot;&quot;&quot;Reproducible development selection and held-out evaluation. See README.md.
+python final_analysis.py develop
+python final_analysis.py evaluate
+No network, machine learning, voice identification or speaker separation.
+&quot;&quot;&quot;
+from pathlib import Path
+import argparse, csv, hashlib, json, platform, time
+import numpy as np
+import scipy
+from scipy import signal
+from scipy.io import wavfile
+import matplotlib
+matplotlib.use(&#x27;Agg&#x27;)
+import matplotlib.pyplot as plt
+
+ROOT = Path(__file__).resolve().parent
+OUT=ROOT/&#x27;outputs&#x27;; FIG=OUT/&#x27;figures&#x27;; AUDIO=OUT/&#x27;audio&#x27;
+P=json.loads((ROOT/&#x27;protocol.json&#x27;).read_text()); FS=P[&#x27;sample_rate&#x27;]
+SPEAKERS=[(&#x27;5703-47212-0000&#x27;,&#x27;Garth Comira&#x27;),(&#x27;198-209-0000&#x27;,&#x27;Heather Barnett&#x27;)]
+CONDS=[&#x27;rumble_hum&#x27;,&#x27;white_noise&#x27;]; METHODS=P[&#x27;candidates&#x27;]
+LABEL={&#x27;rumble_hum&#x27;:&#x27;Rumble + hum&#x27;,&#x27;white_noise&#x27;:&#x27;White noise&#x27;}
+MLABEL={&#x27;unfiltered&#x27;:&#x27;Unfiltered&#x27;,&#x27;baseline&#x27;:&#x27;150–4000 Hz FIR&#x27;,&#x27;candidate&#x27;:&#x27;Selected band FIR&#x27;,
+        &#x27;notch&#x27;:&#x27;60 Hz notch&#x27;,&#x27;combined&#x27;:&#x27;Notch + band FIR&#x27;}
+plt.rcParams.update({&#x27;font.family&#x27;:&#x27;DejaVu Sans&#x27;,&#x27;font.size&#x27;:10,&#x27;axes.spines.top&#x27;:False,
+ &#x27;axes.spines.right&#x27;:False,&#x27;figure.facecolor&#x27;:&#x27;white&#x27;,&#x27;axes.titlepad&#x27;:9})
+
+def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def save_json(path,obj): path.write_text(json.dumps(obj,indent=2,allow_nan=False))
+def write_csv(path,rows):
+    with path.open(&#x27;w&#x27;,newline=&#x27;&#x27;) as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+def load_segment(fid,start,stop):
+    fs,raw=wavfile.read(ROOT/&#x27;data&#x27;/f&#x27;{fid}.wav&#x27;)
+    assert fs==FS and raw.dtype==np.int16 and raw.ndim==1
+    s=raw[int(start*fs):int(stop*fs)].astype(float)/32768
+    assert len(s)==round((stop-start)*fs)
+    return s-s.mean()
+def noises(n,seed):
+    rng=np.random.default_rng(seed)
+    white=rng.normal(size=n)
+    rumble=signal.sosfilt(signal.butter(4,300,fs=FS,output=&#x27;sos&#x27;),rng.normal(size=n))
+    rumble=rumble/np.std(rumble)+.5*np.sin(2*np.pi*60*np.arange(n)/FS)
+    return {&#x27;rumble_hum&#x27;:rumble,&#x27;white_noise&#x27;:white}
+def mix(s,v0,db):
+    v=v0*np.sqrt(np.sum(s*s)/(np.sum(v0*v0)*10**(db/10)))
+    return s+v,v
+def snr(s,y):
+    e=np.sum((y-s)**2)
+    return float(10*np.log10(np.sum(s*s)/max(e,np.finfo(float).tiny)))
+def design_fir(band,fs=FS,taps=513):
+    return signal.firwin(taps,band,pass_zero=False,window=&#x27;hamming&#x27;,fs=fs)
+def fir_apply(x,h):
+    d=(len(h)-1)//2
+    return signal.convolve(x,h,mode=&#x27;full&#x27;)[d:d+len(x)]
+def notch_apply(x):
+    b,a=signal.iirnotch(P[&#x27;notch_hz&#x27;],P[&#x27;notch_Q&#x27;],fs=FS)
+    # Offline zero-phase operation. Its effective response is |H|^2.
+    pad=2*FS
+    z=np.pad(x,(pad,pad),mode=&#x27;constant&#x27;)
+    return signal.filtfilt(b,a,z,padtype=None,padlen=0)[pad:pad+len(x)]
+def process(x,condition,method):
+    if method==&#x27;unfiltered&#x27;: return x.copy()
+    if method==&#x27;notch&#x27;: return notch_apply(x)
+    band=P[&#x27;baseline_band&#x27;] if method==&#x27;baseline&#x27; else P[&#x27;candidate_bands&#x27;][condition]
+    z=notch_apply(x) if method==&#x27;combined&#x27; else x
+    return fir_apply(z,design_fir(band))
+def measurements(s,x,v,y,condition,method):
+    sf=process(s,condition,method); vf=process(v,condition,method)
+    assert np.all(np.isfinite(y)) and y.shape==s.shape
+    assert np.allclose(y,sf+vf,rtol=1e-9,atol=1e-10), &#x27;Linearity/alignment failed&#x27;
+    return dict(input_snr_db=snr(s,x),output_snr_db=snr(s,y),delta_snr_db=snr(s,y)-snr(s,x),
+       clean_only_snr_db=snr(s,sf) if method!=&#x27;unfiltered&#x27; else &#x27;&#x27;,
+       noise_attenuation_db=float(10*np.log10(np.sum(v*v)/np.sum(vf*vf))),
+       filtered_component_snr_db=float(10*np.log10(np.sum(sf*sf)/np.sum(vf*vf))))
+def run_split(interval,seeds,split):
+    rows=[]; cases={}
+    for i,(fid,speaker) in enumerate(SPEAKERS):
+        s=load_segment(fid,*interval)
+        for cond,v0 in noises(len(s),seeds[i]).items():
+            for db in P[&#x27;snrs_db&#x27;]:
+                x,v=mix(s,v0,db); assert abs(snr(s,x)-db)&lt;1e-10
+                cid=f&#x27;{fid}_{cond}_{db}dB&#x27;; ys={}
+                for m in METHODS:
+                    y=process(x,cond,m); ys[m]=y
+                    rows.append(dict(case_id=cid,split=split,speaker=speaker,file_id=fid,
+                      start_s=interval[0],stop_s=interval[1],seed=seeds[i],condition=cond,
+                      nominal_snr_db=db,method=m,**measurements(s,x,v,y,cond,m)))
+                cases[cid]=dict(clean=s,noise=v,noisy=x,outputs=ys,condition=cond,speaker=speaker,db=db)
+    assert len(rows)==12*len(METHODS)
+    return rows,cases
+def summarize(rows):
+    summary=[]
+    for cond in CONDS:
+        for m in METHODS:
+            rr=[r for r in rows if r[&#x27;condition&#x27;]==cond and r[&#x27;method&#x27;]==m]
+            a=np.array([r[&#x27;delta_snr_db&#x27;] for r in rr])
+            summary.append(dict(condition=cond,method=m,n=len(a),mean_delta_db=float(a.mean()),
+             min_delta_db=float(a.min()),max_delta_db=float(a.max()),improved=int(np.sum(a&gt;1e-9)),
+             mean_output_db=float(np.mean([r[&#x27;output_snr_db&#x27;] for r in rr]))))
+    return summary
+def figsave(fig,name):
+    fig.savefig(FIG/(name+&#x27;.png&#x27;),dpi=180,bbox_inches=&#x27;tight&#x27;)
+    fig.savefig(FIG/(name+&#x27;.svg&#x27;),bbox_inches=&#x27;tight&#x27;);plt.close(fig)
+def develop():
+    rows,_=run_split(P[&#x27;development_interval&#x27;],P[&#x27;development_seeds&#x27;],&#x27;development&#x27;)
+    summary=summarize(rows)
+    selected={c:max([r for r in summary if r[&#x27;condition&#x27;]==c],key=lambda r:r[&#x27;mean_delta_db&#x27;])[&#x27;method&#x27;] for c in CONDS}
+    write_csv(OUT/&#x27;development_results.csv&#x27;,rows);write_csv(OUT/&#x27;development_summary.csv&#x27;,summary)
+    frozen=dict(protocol_sha256=sha(ROOT/&#x27;protocol.json&#x27;),analysis_sha256=sha(__file__),
+      data_sha256={fid:sha(ROOT/&#x27;data&#x27;/f&#x27;{fid}.wav&#x27;) for fid,_ in SPEAKERS},
+      selected=selected,criterion=P[&#x27;selection&#x27;],development_summary=summary,
+      final_intervals_evaluated=False)
+    save_json(ROOT/&#x27;frozen_selection.json&#x27;,frozen)
+    print(json.dumps({&#x27;selected&#x27;:selected,&#x27;development_summary&#x27;:summary},indent=2))
+def sampling_experiment():
+    rows=[]
+    for i,(fid,speaker) in enumerate(SPEAKERS):
+        s=load_segment(fid,*P[&#x27;demonstration_interval&#x27;])
+        for cond,v0 in noises(len(s),P[&#x27;sampling_seeds&#x27;][i]).items():
+            for db in P[&#x27;snrs_db&#x27;]:
+                x,v=mix(s,v0,db)
+                for fs,taps in [(16000,513),(8000,257)]:
+                    sr=s if fs==FS else signal.resample_poly(s,1,2)
+                    xr=x if fs==FS else signal.resample_poly(x,1,2)
+                    h=design_fir([80,3400],fs,taps); y=fir_apply(xr,h)
+                    # Timing only filtering, not resampling; median of 21 warm runs.
+                    times=[]
+                    for _ in range(21):
+                        t=time.perf_counter();fir_apply(xr,h);times.append(time.perf_counter()-t)
+                    common=y if fs==FS else signal.resample_poly(y,2,1)[:len(s)]
+                    rows.append(dict(speaker=speaker,condition=cond,nominal_16k_snr_db=db,fs=fs,taps=taps,
+                     input_rate_specific_snr_db=snr(sr,xr),output_rate_specific_snr_db=snr(sr,y),
+                     delta_rate_specific_db=snr(sr,y)-snr(sr,xr),
+                     common_16k_output_snr_db=snr(s,common),common_16k_delta_db=snr(s,common)-db,
+                     filter_ms=float(np.median(times)*1000)))
+    write_csv(OUT/&#x27;sampling_results.csv&#x27;,rows)
+    return rows
+def evaluate():
+    frozen=json.loads((ROOT/&#x27;frozen_selection.json&#x27;).read_text())
+    assert frozen[&#x27;protocol_sha256&#x27;]==sha(ROOT/&#x27;protocol.json&#x27;)
+    assert frozen[&#x27;analysis_sha256&#x27;]==sha(__file__), &#x27;Analysis changed after selection; rerun develop before any new evaluation.&#x27;
+    for fid,_ in SPEAKERS: assert frozen[&#x27;data_sha256&#x27;][fid]==sha(ROOT/&#x27;data&#x27;/f&#x27;{fid}.wav&#x27;)
+    rows,cases=run_split(P[&#x27;test_interval&#x27;],P[&#x27;test_seeds&#x27;],&#x27;held_out&#x27;)
+    summary=summarize(rows);sel=frozen[&#x27;selected&#x27;]
+    primary=[r for r in rows if r[&#x27;method&#x27;]==sel[r[&#x27;condition&#x27;]]]
+    assert len(primary)==12
+    write_csv(OUT/&#x27;test_all_methods.csv&#x27;,rows);write_csv(OUT/&#x27;test_primary.csv&#x27;,primary)
+    write_csv(OUT/&#x27;test_summary.csv&#x27;,summary)
+    sampling=sampling_experiment()
+    # Keep all test audio at one common gain; float metrics precede PCM export.
+    export={}
+    for cid,c in cases.items():
+        for role,z in [(&#x27;clean&#x27;,c[&#x27;clean&#x27;]),(&#x27;noisy&#x27;,c[&#x27;noisy&#x27;]),(&#x27;filtered&#x27;,c[&#x27;outputs&#x27;][sel[c[&#x27;condition&#x27;]]])]:
+            export[cid+&#x27;_&#x27;+role]=z
+    gain=.95/max(np.max(np.abs(x)) for x in export.values())
+    for name,z in export.items():
+        wavfile.write(AUDIO/(name+&#x27;.wav&#x27;),FS,np.round(z*gain*32767).astype(np.int16))
+    write_csv(OUT/&#x27;listening_template.csv&#x27;,[dict(case_id=r[&#x27;case_id&#x27;],noise_reduction=&#x27;&#x27;,speech_clarity=&#x27;&#x27;,muffling_or_artifacts=&#x27;&#x27;,listener=&#x27;&#x27;,notes=&#x27;&#x27;) for r in primary])
+    # 1. Development comparison plus test-only primary gains.
+    fig,axs=plt.subplots(1,2,figsize=(12,4.7),layout=&#x27;constrained&#x27;)
+    xx=np.arange(len(METHODS)); w=.35
+    for i,c in enumerate(CONDS):
+        means=[r[&#x27;mean_delta_db&#x27;] for r in frozen[&#x27;development_summary&#x27;] if r[&#x27;condition&#x27;]==c]
+        axs[0].bar(xx+(i-.5)*w,means,w,label=LABEL[c],color=[&#x27;#2876aa&#x27;,&#x27;#d68432&#x27;][i])
+    axs[0].set(xticks=xx,xticklabels=[&#x27;None&#x27;,&#x27;Baseline&#x27;,&#x27;Band FIR&#x27;,&#x27;Notch&#x27;,&#x27;Combined&#x27;],ylabel=&#x27;Mean SNR change (dB)&#x27;,title=&#x27;Development: choose settings here&#x27;)
+    axs[0].axhline(0,color=&#x27;black&#x27;,lw=.6);axs[0].legend(fontsize=8)
+    for j,(fid,sp) in enumerate(SPEAKERS):
+        for c in CONDS:
+            rr=[r for r in primary if r[&#x27;file_id&#x27;]==fid and r[&#x27;condition&#x27;]==c]
+            axs[1].plot([r[&#x27;nominal_snr_db&#x27;] for r in rr],[r[&#x27;delta_snr_db&#x27;] for r in rr],
+              marker=[&#x27;o&#x27;,&#x27;s&#x27;][j],ls=[&#x27;-&#x27;,&#x27;--&#x27;][j],color={&#x27;rumble_hum&#x27;:&#x27;#2876aa&#x27;,&#x27;white_noise&#x27;:&#x27;#d68432&#x27;}[c],label=f&#x27;{sp.split()[0]} / {LABEL[c]}&#x27;)
+    axs[1].axhline(0,color=&#x27;black&#x27;,lw=.7);axs[1].set(xticks=[0,5,10],xlabel=&#x27;Input SNR (dB)&#x27;,ylabel=&#x27;SNR change (dB)&#x27;,title=&#x27;Reserved test: frozen selections&#x27;)
+    axs[1].legend(fontsize=8);fig.suptitle(&#x27;1  Filter selection and held-out performance&#x27;,fontsize=15,fontweight=&#x27;bold&#x27;)
+    figsave(fig,&#x27;01_final_performance&#x27;)
+    # 2. Effective frequency responses; FIR delay compensated, notch applied twice.
+    fig,axs=plt.subplots(1,2,figsize=(12,4.4),layout=&#x27;constrained&#x27;)
+    ff=np.linspace(0,8000,32001)
+    for c,color in zip(CONDS,[&#x27;#2876aa&#x27;,&#x27;#d68432&#x27;]):
+        _,hf=signal.freqz(design_fir(P[&#x27;candidate_bands&#x27;][c]),worN=ff,fs=FS)
+        for ax in axs:ax.plot(ff,20*np.log10(np.maximum(abs(hf),1e-6)),label=f&quot;FIR {P[&#x27;candidate_bands&#x27;][c][0]}–{P[&#x27;candidate_bands&#x27;][c][1]} Hz&quot;,color=color)
+    b,a=signal.iirnotch(60,30,fs=FS);_,hn=signal.freqz(b,a,worN=ff,fs=FS)
+    for ax in axs:
+        ax.plot(ff,40*np.log10(np.maximum(abs(hn),1e-6)),label=&#x27;60 Hz notch, forward-backward&#x27;,color=&#x27;#178474&#x27;)
+        ax.set(xlabel=&#x27;Frequency (Hz)&#x27;,ylabel=&#x27;Effective gain (dB)&#x27;,ylim=(-85,3));ax.grid(alpha=.2)
+    axs[0].set(xlim=(0,8000),title=&#x27;Full audio band&#x27;);axs[1].set(xlim=(0,200),title=&#x27;Low-frequency detail&#x27;)
+    axs[0].legend(fontsize=8);fig.suptitle(&#x27;2  What the filters remove&#x27;,fontsize=15,fontweight=&#x27;bold&#x27;)
+    figsave(fig,&#x27;02_filter_responses&#x27;)
+    # 3. Spectrograms: one successful and one worst-performing test case, chosen transparently after scoring.
+    best=max(primary,key=lambda r:r[&#x27;delta_snr_db&#x27;]);worst=min(primary,key=lambda r:r[&#x27;delta_snr_db&#x27;])
+    examples=[best,worst];fig,axs=plt.subplots(3,2,figsize=(12,7.4),sharex=True,sharey=True,layout=&#x27;constrained&#x27;)
+    powers=[]
+    for r in examples:
+        c=cases[r[&#x27;case_id&#x27;]]
+        for z in [c[&#x27;clean&#x27;],c[&#x27;noisy&#x27;],c[&#x27;outputs&#x27;][sel[c[&#x27;condition&#x27;]]]]:
+            f,t,p=signal.spectrogram(z,fs=FS,window=signal.windows.hann(512,sym=False),nperseg=512,noverlap=384,nfft=512,scaling=&#x27;density&#x27;,mode=&#x27;psd&#x27;,detrend=False)
+            powers.append((f,t,10*np.log10(np.maximum(p,1e-15))))
+    vmax=max(p.max() for _,_,p in powers);vmin=vmax-70
+    for col,r in enumerate(examples):
+        for row,role in enumerate([&#x27;Clean reference&#x27;,&#x27;Noisy mixture&#x27;,&#x27;Filtered output&#x27;]):
+            f,t,p=powers[col*3+row];im=axs[row,col].pcolormesh(t,f/1000,p,cmap=&#x27;magma&#x27;,vmin=vmin,vmax=vmax,shading=&#x27;auto&#x27;)
+            axs[row,col].set_ylabel(role+&#x27;\nFrequency (kHz)&#x27;);axs[row,col].set_ylim(0,8)
+            if row==2:axs[row,col].set_xlabel(&#x27;Time within held-out excerpt (s)&#x27;)
+        axs[0,col].set_title(f&quot;{&#x27;Largest gain&#x27; if col==0 else &#x27;Smallest gain&#x27;}: {r[&#x27;speaker&#x27;].split()[0]}, {LABEL[r[&#x27;condition&#x27;]]}, {r[&#x27;nominal_snr_db&#x27;]} dB\nSNR change {r[&#x27;delta_snr_db&#x27;]:+.2f} dB&quot;,fontsize=11)
+    fig.colorbar(im,ax=axs,label=&#x27;PSD (dB re 1 amplitude²/Hz)&#x27;,shrink=.85)
+    fig.suptitle(&#x27;3  Noise suppression and speech loss in time–frequency views&#x27;,fontsize=14,fontweight=&#x27;bold&#x27;)
+    figsave(fig,&#x27;03_final_spectrograms&#x27;)
+    # 4. Separate common-reference sample-rate comparison.
+    fig,axs=plt.subplots(1,2,figsize=(11,4.2),layout=&#x27;constrained&#x27;)
+    for i,c in enumerate(CONDS):
+        a=[np.mean([r[&#x27;common_16k_delta_db&#x27;] for r in sampling if r[&#x27;condition&#x27;]==c and r[&#x27;fs&#x27;]==fs]) for fs in [16000,8000]]
+        axs[0].bar(np.arange(2)+(i-.5)*.34,a,.34,label=LABEL[c],color=[&#x27;#2876aa&#x27;,&#x27;#d68432&#x27;][i])
+    axs[0].set(xticks=[0,1],xticklabels=[&#x27;16 kHz&#x27;,&#x27;8 kHz → 16 kHz&#x27;],ylabel=&#x27;Mean SNR change (dB)&#x27;,title=&#x27;Common 16 kHz clean reference&#x27;);axs[0].axhline(0,color=&#x27;black&#x27;,lw=.6);axs[0].legend(fontsize=8)
+    tm=[np.median([r[&#x27;filter_ms&#x27;] for r in sampling if r[&#x27;fs&#x27;]==fs]) for fs in [16000,8000]]
+    axs[1].bar([&#x27;16 kHz / 513 taps&#x27;,&#x27;8 kHz / 257 taps&#x27;],tm,color=[&#x27;#2876aa&#x27;,&#x27;#178474&#x27;])
+    axs[1].set(ylabel=&#x27;Median filtering time (ms)&#x27;,title=&#x27;Five-second clip; resampling excluded&#x27;)
+    fig.suptitle(&#x27;4  Sampling-rate comparison: fixed 80–3400 Hz passband&#x27;,fontsize=14,fontweight=&#x27;bold&#x27;)
+    figsave(fig,&#x27;04_sampling_comparison&#x27;)
+    final_summary=[r for r in summary if r[&#x27;method&#x27;]==sel[r[&#x27;condition&#x27;]]]
+    meta=dict(date=P[&#x27;date&#x27;],python=platform.python_version(),numpy=np.__version__,scipy=scipy.__version__,
+      matplotlib=matplotlib.__version__,selected=sel,test_summary=final_summary,
+      primary_test_mixtures=12,test_filter_outputs=48,development_filter_outputs=48,
+      all_rows_per_split=60,playback_gain=float(gain),listening_study_performed=False,
+      test_seed_policy=&#x27;One realization per speaker and condition; scaled across SNR levels, not independent repetitions&#x27;,
+      example_cases={&#x27;largest_gain&#x27;:best[&#x27;case_id&#x27;],&#x27;smallest_gain&#x27;:worst[&#x27;case_id&#x27;]},
+      spectrogram=dict(window_samples=512,overlap_samples=384,nfft=512,window_ms=32,hop_ms=8,
+        bin_spacing_hz=31.25,vmin_db=float(vmin),vmax_db=float(vmax)),
+      frozen_selection_sha256=sha(ROOT/&#x27;frozen_selection.json&#x27;),protocol_sha256=sha(ROOT/&#x27;protocol.json&#x27;),
+      checks=[&#x27;Exact input SNR&#x27;,&#x27;Linearity across speech/noise components&#x27;,&#x27;Finite aligned outputs&#x27;,&#x27;Unchanged frozen protocol/code/data&#x27;,&#x27;12 primary test cases&#x27;],
+      sampling_summary={c:{str(fs):dict(mean_common_delta_db=float(np.mean([r[&#x27;common_16k_delta_db&#x27;] for r in sampling if r[&#x27;condition&#x27;]==c and r[&#x27;fs&#x27;]==fs])),mean_input_db=float(np.mean([r[&#x27;input_rate_specific_snr_db&#x27;] for r in sampling if r[&#x27;condition&#x27;]==c and r[&#x27;fs&#x27;]==fs]))) for fs in [16000,8000]} for c in CONDS},
+      median_filter_ms=dict(zip([&#x27;16000&#x27;,&#x27;8000&#x27;],tm)))
+    save_json(OUT/&#x27;metadata.json&#x27;,meta)
+    print(json.dumps(meta,indent=2))
+
+if __name__==&#x27;__main__&#x27;:
+    for folder in [OUT,FIG,AUDIO]:folder.mkdir(parents=True,exist_ok=True)
+    parser=argparse.ArgumentParser();parser.add_argument(&#x27;stage&#x27;,choices=[&#x27;develop&#x27;,&#x27;evaluate&#x27;])
+    args=parser.parse_args()
+    develop() if args.stage==&#x27;develop&#x27; else evaluate()
+</pre></details><details><summary>protocol.json</summary><pre style="overflow:auto;white-space:pre;font-size:12px">{
+  &quot;study&quot;: &quot;Conventional filtering for speech with steady synthetic noise&quot;,
+  &quot;date&quot;: &quot;2026-11-19&quot;,
+  &quot;sample_rate&quot;: 16000,
+  &quot;development_interval&quot;: [0, 5],
+  &quot;demonstration_interval&quot;: [5, 10],
+  &quot;test_interval&quot;: [10, 13],
+  &quot;development_seeds&quot;: [1351, 1352],
+  &quot;test_seeds&quot;: [2351, 2352],
+  &quot;sampling_seeds&quot;: [3351, 3352],
+  &quot;snrs_db&quot;: [0, 5, 10],
+  &quot;candidates&quot;: [&quot;unfiltered&quot;, &quot;baseline&quot;, &quot;candidate&quot;, &quot;notch&quot;, &quot;combined&quot;],
+  &quot;candidate_bands&quot;: {&quot;rumble_hum&quot;: [80, 6000], &quot;white_noise&quot;: [80, 4000]},
+  &quot;baseline_band&quot;: [150, 4000],
+  &quot;fir_taps&quot;: 513,
+  &quot;fir_window&quot;: &quot;hamming&quot;,
+  &quot;notch_hz&quot;: 60,
+  &quot;notch_Q&quot;: 30,
+  &quot;notch_processing&quot;: &quot;forward-backward, two seconds of zero extension each side, crop back to full excerpt&quot;,
+  &quot;selection&quot;: &quot;Highest arithmetic mean full-excerpt reconstruction SNR improvement per known noise condition on development mixtures; candidate order breaks exact ties. No human listening-based selection.&quot;,
+  &quot;sampling_experiment&quot;: &quot;Separate demonstration experiment: same 16 kHz mixtures resampled to 8 kHz, no noise rescaling; fixed 80-3400 Hz Hamming FIR with 513/257 taps respectively. Score rate-specific references and common 16 kHz reference after upsampling 8 kHz outputs.&quot;,
+  &quot;primary_metric&quot;: &quot;10*log10(sum(clean**2)/sum((output-clean)**2)), no amplitude fitting, full aligned excerpt including boundaries&quot;,
+  &quot;test_policy&quot;: &quot;Freeze selection before loading test intervals; evaluate once; report all twelve selected-filter outcomes including failures. No tuning from final results.&quot;
+}
+</pre></details><details><summary>frozen_selection.json</summary><pre style="overflow:auto;white-space:pre;font-size:12px">{
+  &quot;protocol_sha256&quot;: &quot;420989ed4412d90bb1396dafbd99dcedc0a1f19d93c112f6dc53af8870f40cc7&quot;,
+  &quot;analysis_sha256&quot;: &quot;c415b966c26abe63e58d3d2fcbca1d6d9ca56e14f55642b81e7152b3fa4821f1&quot;,
+  &quot;data_sha256&quot;: {
+    &quot;5703-47212-0000&quot;: &quot;d8f208a08b1c9c480dcafc33e837dd8a4fca59742791f0b3e650de2ef5dc99e1&quot;,
+    &quot;198-209-0000&quot;: &quot;6ad31b6a76a29aef82ec6874edfb80f2e5422cbb188dfb91e3e6f2798af49391&quot;
+  },
+  &quot;selected&quot;: {
+    &quot;rumble_hum&quot;: &quot;combined&quot;,
+    &quot;white_noise&quot;: &quot;candidate&quot;
+  },
+  &quot;criterion&quot;: &quot;Highest arithmetic mean full-excerpt reconstruction SNR improvement per known noise condition on development mixtures; candidate order breaks exact ties. No human listening-based selection.&quot;,
+  &quot;development_summary&quot;: [
+    {
+      &quot;condition&quot;: &quot;rumble_hum&quot;,
+      &quot;method&quot;: &quot;unfiltered&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 0.0,
+      &quot;min_delta_db&quot;: 0.0,
+      &quot;max_delta_db&quot;: 0.0,
+      &quot;improved&quot;: 0,
+      &quot;mean_output_db&quot;: 5.0
+    },
+    {
+      &quot;condition&quot;: &quot;rumble_hum&quot;,
+      &quot;method&quot;: &quot;baseline&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 0.09497752943199367,
+      &quot;min_delta_db&quot;: -5.8533378633042705,
+      &quot;max_delta_db&quot;: 3.3275758164641176,
+      &quot;improved&quot;: 4,
+      &quot;mean_output_db&quot;: 5.0949775294319934
+    },
+    {
+      &quot;condition&quot;: &quot;rumble_hum&quot;,
+      &quot;method&quot;: &quot;candidate&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 1.147203751088684,
+      &quot;min_delta_db&quot;: -0.5781657116722041,
+      &quot;max_delta_db&quot;: 1.8868230331209919,
+      &quot;improved&quot;: 5,
+      &quot;mean_output_db&quot;: 6.147203751088685
+    },
+    {
+      &quot;condition&quot;: &quot;rumble_hum&quot;,
+      &quot;method&quot;: &quot;notch&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 0.52221000804639,
+      &quot;min_delta_db&quot;: 0.3940224314276648,
+      &quot;max_delta_db&quot;: 0.5637862837489814,
+      &quot;improved&quot;: 6,
+      &quot;mean_output_db&quot;: 5.52221000804639
+    },
+    {
+      &quot;condition&quot;: &quot;rumble_hum&quot;,
+      &quot;method&quot;: &quot;combined&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 1.1636872346756462,
+      &quot;min_delta_db&quot;: -0.5957555482970776,
+      &quot;max_delta_db&quot;: 1.9315115201887463,
+      &quot;improved&quot;: 5,
+      &quot;mean_output_db&quot;: 6.1636872346756455
+    },
+    {
+      &quot;condition&quot;: &quot;white_noise&quot;,
+      &quot;method&quot;: &quot;unfiltered&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 0.0,
+      &quot;min_delta_db&quot;: 0.0,
+      &quot;max_delta_db&quot;: 0.0,
+      &quot;improved&quot;: 0,
+      &quot;mean_output_db&quot;: 5.000000000000001
+    },
+    {
+      &quot;condition&quot;: &quot;white_noise&quot;,
+      &quot;method&quot;: &quot;baseline&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: -0.16238367644271548,
+      &quot;min_delta_db&quot;: -5.91951065033511,
+      &quot;max_delta_db&quot;: 2.9295392391115445,
+      &quot;improved&quot;: 4,
+      &quot;mean_output_db&quot;: 4.837616323557285
+    },
+    {
+      &quot;condition&quot;: &quot;white_noise&quot;,
+      &quot;method&quot;: &quot;candidate&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 1.747705386369603,
+      &quot;min_delta_db&quot;: -0.17347791679468472,
+      &quot;max_delta_db&quot;: 2.897917798496413,
+      &quot;improved&quot;: 5,
+      &quot;mean_output_db&quot;: 6.747705386369603
+    },
+    {
+      &quot;condition&quot;: &quot;white_noise&quot;,
+      &quot;method&quot;: &quot;notch&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: -0.041016527320582086,
+      &quot;min_delta_db&quot;: -0.15833554809847783,
+      &quot;max_delta_db&quot;: 0.00029050703997071176,
+      &quot;improved&quot;: 1,
+      &quot;mean_output_db&quot;: 4.958983472679418
+    },
+    {
+      &quot;condition&quot;: &quot;white_noise&quot;,
+      &quot;method&quot;: &quot;combined&quot;,
+      &quot;n&quot;: 6,
+      &quot;mean_delta_db&quot;: 1.7217024401661722,
+      &quot;min_delta_db&quot;: -0.19841671957774487,
+      &quot;max_delta_db&quot;: 2.8869428940576194,
+      &quot;improved&quot;: 5,
+      &quot;mean_output_db&quot;: 6.7217024401661725
+    }
+  ],
+  &quot;final_intervals_evaluated&quot;: false
+}</pre></details><details><summary>denoise.py</summary><pre style="overflow:auto;white-space:pre;font-size:12px">&quot;&quot;&quot;Offline WAV denoising with the frozen project filters; no SNR claims without a reference.&quot;&quot;&quot;
+import argparse, json, math
+from pathlib import Path
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly
+from final_analysis import process, ROOT, FS
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument(&#x27;input&#x27;,type=Path);p.add_argument(&#x27;output&#x27;,type=Path)
+    p.add_argument(&#x27;--mode&#x27;,choices=[&#x27;rumble_hum&#x27;,&#x27;white_noise&#x27;],required=True,
+                   help=&#x27;Choose the known noise condition; this is not automatic noise detection.&#x27;)
+    a=p.parse_args();fs,x=wavfile.read(a.input)
+    if np.issubdtype(x.dtype,np.floating):x=x.astype(float)
+    elif x.dtype==np.uint8:x=(x.astype(float)-128)/128
+    elif np.issubdtype(x.dtype,np.signedinteger):x=x.astype(float)/(-np.iinfo(x.dtype).min)
+    else:raise ValueError(&#x27;Unsupported WAV sample format&#x27;)
+    if x.ndim==2:x=x.mean(axis=1)
+    if not np.all(np.isfinite(x)) or len(x)&lt;fs:raise ValueError(&#x27;Use at least one second of finite audio&#x27;)
+    if fs!=FS:
+        g=math.gcd(fs,FS);x=resample_poly(x,FS//g,fs//g)
+    x=x-x.mean()
+    choice=json.loads((ROOT/&#x27;frozen_selection.json&#x27;).read_text())[&#x27;selected&#x27;][a.mode]
+    y=process(x,a.mode,choice)
+    gain=min(1.,.95/max(np.max(np.abs(x)),np.max(np.abs(y)),1e-12))
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    reference=a.output.with_name(a.output.stem+&#x27;_input_matched.wav&#x27;)
+    if a.output.resolve()==a.input.resolve() or reference.resolve()==a.input.resolve():
+        raise ValueError(&#x27;Choose output paths different from the source&#x27;)
+    for path,z in [(a.output,y),(reference,x)]:
+        wavfile.write(path,FS,np.round(z*gain*32767).astype(np.int16))
+    print(json.dumps({&#x27;output&#x27;:str(a.output),&#x27;matched_input&#x27;:str(reference),&#x27;sample_rate&#x27;:FS,
+      &#x27;mono&#x27;:True,&#x27;method&#x27;:choice,&#x27;shared_playback_gain&#x27;:gain,
+      &#x27;note&#x27;:&#x27;Offline processing. No clean reference was provided, so no SNR improvement is estimated.&#x27;},indent=2))
+
+if __name__==&#x27;__main__&#x27;:main()
+</pre></details><details><summary>requirements.txt</summary><pre style="overflow:auto;white-space:pre;font-size:12px">numpy==2.3.5
+scipy==1.17.0
+matplotlib==3.10.8
+reportlab==4.4.9
+Pillow==13.0.0
+</pre></details></main></body></html>
