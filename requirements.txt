@@ -3,3 +3,7 @@ scipy==1.17.0
 matplotlib==3.10.8
 reportlab==4.4.9
 Pillow==13.0.0
+librosa==1.0.1
+soundfile==0.14.0
+scikit-learn==1.8.0
+joblib==1.5.3

@@ -31,6 +31,56 @@ python build_deliverables.py
 python build_website.py
 ```
 
+## Experimental ML filter selector
+
+The following scripts are a separate extension; they do not change the frozen
+DSP study above. `generate_noises.py` creates reproducible, synthetic WAV
+approximations for traffic, fan/AC, crowd babble, competing speech, wind, rain,
+birds/insects, machinery, office keyboard sounds, footsteps/handling, electronic
+hiss/hum, and a reverberant noise bed. These are simulations, not environmental
+recordings. Room reverberation in particular is an acoustic effect; this script
+generates a reverberant noise example, not reverberated clean speech.
+
+```sh
+python generate_noises.py
+python plot_noise_mixing.py --noise traffic --snr-db 5
+python train_filter_selector.py train
+python train_filter_selector.py denoise path/to/noisy.wav path/to/filtered.wav
+```
+
+`plot_noise_mixing.py` shows the clean speech, the SNR-scaled generated noise,
+and their sum in separate rows, each with a time-domain plot and a one-sided
+DFT magnitude spectrum. It saves the figure to
+`outputs/figures/noise_mixing_<noise>_<snr>dB.png` by default. The mix uses
+
+\[
+x[n]=s[n]+\alpha v[n],\qquad
+\alpha=\sqrt{\frac{\sum_n s[n]^2}{\sum_n v[n]^2\,10^{\mathrm{SNR}_{dB}/10}}}.
+\]
+
+You can choose another generated category with `--noise`, another clean source
+with `--clean`, and another SNR with `--snr-db`. Each invocation creates one
+mixture at the single requested SNR. To inspect multiple SNRs, run the command
+once per level, for example `--snr-db -5`, `--snr-db 0`, `--snr-db 5`, and
+`--snr-db 10`; the output filenames include the chosen level.
+
+Training mixes the clean WAVs in `data/` with the generated noise files at -5,
+0, 5, 10, and 15 dB SNR. For each mixture, it scores a small bank of interpretable
+filter pipelines against the known clean reference, then trains a random forest
+to predict the best pipeline from features of the noisy audio. At runtime, it
+selects a pipeline independently for each three-second block. A pipeline can
+combine a 60 Hz notch and a voice-band filter in sequence. The training model,
+summary, and example labels are written under `ml_selector/`.
+
+The selector is an experimental baseline, not a general-purpose speech denoiser.
+Its current labels are based on reconstruction SNR, which penalizes both noise
+and changes to the speech; it has no intelligibility or listening-test objective.
+Its synthetic noise models do not establish performance on real traffic, wind,
+people, or microphones. For a credible generalization result, add multiple
+independent real noise recordings, hold out entire speech and noise sources, and
+compare with listening tests and speech-quality/intelligibility measures. The
+generated dataset may also be small for a reliable ML model.
+
 These commands overwrite generated outputs. Scores should agree within floating-point tolerance. Timing depends on the machine and load. The original analysis code, protocol, and WAV bytes are preserved. `frozen_selection.json` records their hashes; `.gitattributes` preserves LF line endings on Windows so the hashes remain valid.
 
 The time split is 0–5 s for development, 5–10 s for demonstration/sampling, and 10–13 s for final testing. Seeds are in `protocol.json`. Reproduction is not a new unseen test; do not retune on final-test results and describe the same clips as unseen.
